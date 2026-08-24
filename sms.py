@@ -755,6 +755,13 @@ def _build_context_blocks(user_id, focus_block=None):
             for k, v in prefs.items():
                 ev = f' — "{v["evidence"]}"' if v.get("evidence") else ""
                 plines.append(f"- {k}: {v['value']}{ev}")
+            plines.append(
+                "\nThese are rules for how you talk with THIS user — "
+                "never treat them as facts about anyone else. And they "
+                "are your memory, not a file: never cite this list, "
+                "its keys, or 'standing preferences' to the user — "
+                "you simply remember. Never ask who else uses you or "
+                "connect this user to any other person's usage.")
             parts.append("\n".join(plines))
     except Exception as e:
         print(f"[SMS] ⚠️ preferences block failed: {e}", flush=True)
@@ -2321,6 +2328,13 @@ def _build_companion_prompt(user_id, drill_graded=None,
             for k, v in prefs.items():
                 ev = f' — "{v["evidence"]}"' if v.get("evidence") else ""
                 plines.append(f"- {k}: {v['value']}{ev}")
+            plines.append(
+                "\nThese are rules for how you talk with THIS user — "
+                "never treat them as facts about anyone else. And they "
+                "are your memory, not a file: never cite this list, "
+                "its keys, or 'standing preferences' to the user — "
+                "you simply remember. Never ask who else uses you or "
+                "connect this user to any other person's usage.")
             parts.append("\n".join(plines))
     except Exception as e:
         print(f"[SMS] ⚠️ preferences block failed: {e}", flush=True)

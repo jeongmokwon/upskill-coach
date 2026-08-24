@@ -1307,6 +1307,32 @@ async def _debug_users_handler(request):
     return web.json_response({"count": len(users), "users": users})
 
 
+async def _preference_admin_handler(request):
+    """Operator CRUD for standing preferences.
+
+    GET  /debug/preference?secret=..&user_id=X          — list (with evidence)
+    POST /debug/preference?secret=..&user_id=X&delete=<key> — remove one key
+    """
+    expected = os.environ.get("CRON_SECRET", "").strip()
+    provided = (request.headers.get("X-Cron-Secret", "").strip()
+                or request.query.get("secret", "").strip())
+    if not expected or provided != expected:
+        return web.Response(status=403, text="bad secret")
+    user_id = (request.query.get("user_id") or "").strip()
+    if not user_id:
+        return web.Response(status=400, text="user_id required")
+    if request.method == "POST":
+        key = (request.query.get("delete") or "").strip()
+        if not key:
+            return web.Response(status=400, text="delete=<key> required")
+        n = db.delete_user_preference(user_id, key)
+        return web.json_response({"ok": True, "deleted_rows": n,
+                                  "key": key})
+    return web.json_response({"user_id": user_id,
+                              "preferences": db.get_user_preferences(
+                                  user_id)})
+
+
 async def _say_handler(request):
     """Verbatim operator send: the body goes out EXACTLY as written —
     no LLM, no guards, zero variance (the expectation_setting
@@ -4342,6 +4368,8 @@ def start_ws_server():
         app.router.add_post("/debug/nudge", _nudge_handler)
         app.router.add_post("/debug/say", _say_handler)
         app.router.add_get("/debug/users", _debug_users_handler)
+        app.router.add_get("/debug/preference", _preference_admin_handler)
+        app.router.add_post("/debug/preference", _preference_admin_handler)
         app.router.add_post("/debug/research", _research_admin_handler)
         app.router.add_get("/debug/research", _research_admin_handler)
         app.router.add_post("/reminders/tick", _reminders_tick_handler)

@@ -121,6 +121,11 @@ _TOOL = {
                                "requests ('앞으로는 영어로 하자', "
                                "'인사 말고 질문부터 보내줘'), never "
                                "one-off asks or your inferences. "
+                               "NEVER about another person: a rule or "
+                               "fact involving someone other than "
+                               "this user (their spouse, colleague, "
+                               "friend) is NOT a preference — do not "
+                               "report it. "
                                "CONTENT preferences for generated "
                                "material count fully: what to draw "
                                "questions from ('Article I 위주로 "
@@ -636,6 +641,18 @@ def _apply(user_id, p, llm_call_id):
                       f"ignored", flush=True)
 
     for pref in (p.get("preferences") or []):
+        key = (pref.get("key") or "").strip().lower()
+        if lane_open and key.startswith("drill"):
+            # Companion users have no drill content machinery; a
+            # drill_* preference on their account is how the
+            # 2026-08-24 third-party fossil ("drill_scope: 남편: 50
+            # 페이지...") was born. Legacy-only keys.
+            print(f"[ANALYZE] drill preference blocked for lane "
+                  f"user: {key!r}", flush=True)
+            db.log_event(user_id, "preference_key_blocked",
+                         {"key": key, "reason": "companion_lane"},
+                         source="analyze")
+            continue
         quote = (pref.get("evidence_quote") or "").strip()
         if not _user_said(user_id, quote):
             print(f"[ANALYZE] ⚠️ preference evidence not found in user "

@@ -2564,6 +2564,23 @@ def set_user_preference(user_id, key, value, evidence="",
     return True
 
 
+def delete_user_preference(user_id, key):
+    """Operator lever: remove one standing preference (all its rows —
+    the table keeps history per key). Born 2026-08-24, when a
+    third-party fossil ('drill_scope: 남편: ...') surfaced in
+    conversation and there was no way to remove it. → rows deleted."""
+    conn = get_conn()
+    cur = _execute(conn,
+        f"DELETE FROM user_preferences WHERE user_id = {_P} "
+        f"AND key = {_P}", (user_id, key))
+    n = cur.rowcount
+    conn.commit(); conn.close()
+    if n:
+        log_event(user_id, "preference_deleted",
+                  {"key": key, "rows": n}, source="operator")
+    return n
+
+
 def get_user_preferences(user_id):
     """→ {key: {'value', 'evidence', 'ts'}} — latest row per key."""
     conn = get_conn()
