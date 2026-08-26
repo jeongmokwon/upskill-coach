@@ -3686,6 +3686,20 @@ async def _track_admin_handler(request):
                 or request.query.get("secret", "").strip())
     if not expected or provided != expected:
         return web.Response(status=403, text="bad secret")
+    if request.method == "GET":
+        # List EVERY track (any mode/status) for a user — the drill
+        # tracks are invisible to /debug/tracks (life-only), which
+        # made "stop the drill" impossible to aim.
+        user_id = (request.query.get("user_id") or "").strip()
+        if not user_id:
+            return web.Response(status=400, text="user_id required")
+        conn = db.get_conn()
+        cur = db._execute(conn,
+            f"SELECT id, name, mode, status, created_at FROM tracks "
+            f"WHERE user_id = {db._P} ORDER BY id", (user_id,))
+        rows = db._fetchall(cur); conn.close()
+        return web.json_response({"user_id": user_id, "tracks": rows})
+
     tid = request.query.get("id", "").strip()
     action = request.query.get("action", "").strip()
     if not tid.isdigit():
@@ -3698,6 +3712,18 @@ async def _track_admin_handler(request):
         if old is None:
             return web.Response(status=404, text="no track")
         return web.Response(text=f"track {tid}: '{old}' → '{name}'\n")
+    if action == "status":
+        value = request.query.get("value", "").strip()
+        if value not in ("active", "held", "retired"):
+            return web.Response(status=400,
+                                text="value must be active|held|retired")
+        row = db.set_track_status(int(tid), value, source="operator",
+                                  reason=request.query.get("reason", ""))
+        if row is None:
+            return web.Response(status=404, text="no track")
+        return web.Response(
+            text=f"track {tid} ('{row['name']}', mode={row['mode']}): "
+                 f"{row['status']} → {value}\n")
     return web.Response(status=400, text="unknown action")
 
 
@@ -4336,6 +4362,7 @@ def start_ws_server():
         app.router.add_post("/debug/material", _material_admin_handler)
         app.router.add_post("/debug/import-ledgers", _ledger_import_handler)
         app.router.add_post("/debug/track", _track_admin_handler)
+        app.router.add_get("/debug/track", _track_admin_handler)
         app.router.add_post("/debug/rebank", _rebank_handler)
         app.router.add_get("/debug/prompt-preview", _prompt_preview_handler)
         app.router.add_get("/debug/tracks", _debug_tracks_handler)
